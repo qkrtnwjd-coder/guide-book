@@ -140,12 +140,8 @@ function openDocument(doc, selected, terms, button) {
     body.append(section);
   });
   const currentSection = doc.sections[selected];
-  narration.mount(
-    get("reader-controls"),
-    `${doc.title} 본문`,
-    [doc.title, currentSection.heading, currentSection.text].join(". "),
-    { localOnly: !doc.page },
-  );
+  body.dataset.narrate = [doc.title, currentSection.heading, currentSection.text].join(". ");
+  body.toggleAttribute("data-local-voice", !doc.page);
   reader.showModal();
   const selectedSection = body.querySelector(".selected");
   body.scrollTop += selectedSection.getBoundingClientRect().top - body.getBoundingClientRect().top - 12;
@@ -170,6 +166,7 @@ function render(updateFilters = false) {
       button.type = "button";
       button.textContent = label || "전체";
       button.dataset.category = label;
+      button.dataset.narrate = label || "전체 자료";
       button.addEventListener("click", () => {
         category = label;
         if (!label) audience = "";
@@ -183,6 +180,7 @@ function render(updateFilters = false) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = term;
+      button.dataset.narrate = term;
       button.addEventListener("click", () => {
         query.value = term;
         category = "";
@@ -217,16 +215,14 @@ function render(updateFilters = false) {
     const card = get("card").content.cloneNode(true);
     card.querySelector(".tag").textContent = doc.page ? `${doc.category} · ${doc.page}쪽` : doc.category;
     appendHighlighted(card.querySelector("h3"), doc.title, terms);
-    appendHighlighted(card.querySelector(".excerpt"), preview(doc.sections[index], terms), terms);
+    const excerpt = preview(doc.sections[index], terms);
+    appendHighlighted(card.querySelector(".excerpt"), excerpt, terms);
     const button = card.querySelector(".read");
     button.setAttribute("aria-label", `${doc.title} ${doc.page ? doc.page + "쪽 " : ""}본문 미리보기`);
     button.addEventListener("click", () => openDocument(doc, index, terms, button));
-    narration.mount(
-      card.querySelector(".card-audio"),
-      `${doc.title}${doc.page ? " " + doc.page + "쪽" : ""} 검색 결과`,
-      [doc.title, doc.page ? `${doc.page}쪽` : "", preview(doc.sections[index], terms)].filter(Boolean).join(". "),
-      { localOnly: !doc.page },
-    );
+    const row = card.querySelector(".card");
+    row.dataset.narrate = [doc.title, doc.page ? `${doc.page}쪽` : "", excerpt].filter(Boolean).join(". ");
+    row.toggleAttribute("data-local-voice", !doc.page);
     if (doc.page) {
       const link = card.querySelector(".pdf-link");
       link.href = `./assets/guideline.pdf#page=${doc.page}`;
@@ -273,13 +269,7 @@ reader.addEventListener("close", () => {
 for (const item of document.querySelectorAll(".help details")) {
   const question = item.querySelector("summary").textContent;
   const answer = item.querySelector("p").firstChild.textContent.trim();
-  const audio = document.createElement("div");
-  audio.className = "faq-audio";
-  item.append(audio);
-  narration.mount(audio, question, `${question} ${answer}`);
-  item.addEventListener("toggle", () => {
-    if (!item.open) narration.stopWithin(audio);
-  });
+  item.dataset.narrate = `${question} ${answer}`;
 }
 get("upload-button").addEventListener("click", () => get("files").click());
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f8fc">
+  <meta name="theme-color" content="#fffdf4">
   <title>우리 학교 가이드북</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="icon" type="image/png" href="./assets/school-emblem.png">
@@ -17,14 +17,19 @@
     <div class="shell top-inner">
       <a class="brand" href="./"><img class="brand-icon" src="./assets/school-emblem.png" alt="정진 교표" width="44" height="44">우리 학교 가이드북</a>
       <nav aria-label="주요 메뉴">
-        <a href="#documents">자료 찾아보기</a>
-        <a href="#help">자주 묻는 질문</a>
+        <a href="#documents" data-narrate>자료실</a>
+        <a href="#help" data-narrate>자주 묻는 질문</a>
       </nav>
       <button class="secondary" id="upload-button" type="button"><span aria-hidden="true">＋</span> 문서 추가</button>
       <input id="files" type="file" accept=".md,.markdown,.txt" multiple hidden>
     </div>
   </header>
   <main class="shell" id="main" tabindex="-1">
+    <div class="access-bar">
+      <button class="secondary" id="auto-read" type="button" aria-pressed="false" aria-describedby="auto-read-help">자동 읽기 <span id="auto-read-state" aria-hidden="true">꺼짐</span></button>
+      <p id="auto-read-help">켜면 마우스를 올리거나 Tab 키로 선택한 항목을 읽어줍니다.</p>
+      <p id="auto-read-status" role="status"></p>
+    </div>
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="eyebrow">서울특별시교육청 가이드라인 · 2026년 2월</p>
@@ -49,9 +54,9 @@
     <section class="audience" aria-labelledby="audience-title">
       <h2 id="audience-title">대상별 바로가기</h2>
       <div id="audience-links">
-        <button type="button" data-audience="교사"><strong>교사</strong><span>도입 기준과 수업·평가</span><b aria-hidden="true">↗</b></button>
-        <button type="button" data-audience="학생"><strong>학생</strong><span>안전한 사용과 활용 기록</span><b aria-hidden="true">↗</b></button>
-        <button type="button" data-audience="학부모"><strong>학부모</strong><span>가정의 사용 규칙과 지도</span><b aria-hidden="true">↗</b></button>
+        <button type="button" data-audience="교사" data-narrate="교사. 도입 기준과 수업 및 평가."><strong>교사</strong><span>도입 기준과 수업·평가</span><b aria-hidden="true">↗</b></button>
+        <button type="button" data-audience="학생" data-narrate="학생. 안전한 사용과 활용 기록."><strong>학생</strong><span>안전한 사용과 활용 기록</span><b aria-hidden="true">↗</b></button>
+        <button type="button" data-audience="학부모" data-narrate="학부모. 가정의 사용 규칙과 지도."><strong>학부모</strong><span>가정의 사용 규칙과 지도</span><b aria-hidden="true">↗</b></button>
       </div>
     </section>
     <section class="library" id="documents" aria-labelledby="library-title">
@@ -60,9 +65,13 @@
         <p id="result-count" role="status" aria-live="polite"></p>
       </div>
       <div class="notice" id="sample-notice" hidden>현재 예시 문서를 보고 있습니다. 학교의 공식 안내는 실제 가이드라인 원문에서 확인하세요.</div>
-      <div class="filters" id="filters" aria-label="자료 유형"></div>
-      <div class="results" id="results"></div>
-      <button type="button" class="secondary more" id="more" hidden>자료 더 보기</button>
+      <div class="library-layout">
+        <nav class="filters" id="filters" aria-label="자료 유형"></nav>
+        <div>
+          <div class="results" id="results"></div>
+          <button type="button" class="secondary more" id="more" hidden>자료 더 보기</button>
+        </div>
+      </div>
     </section>
     <section class="help" id="help" aria-labelledby="help-title">
       <div><p class="eyebrow">이용 안내</p><h2 id="help-title">자주 묻는 질문</h2></div>
@@ -76,11 +85,10 @@
   <footer><div class="shell"><a class="brand" href="./"><img class="brand-icon" src="./assets/school-emblem.png" alt="정진 교표" width="34" height="34">우리 학교 가이드북</a><a href="#top">맨 위로 ↑</a></div></footer>
   <dialog id="reader" aria-labelledby="reader-title">
     <div class="reader-heading"><div><p class="eyebrow" id="reader-source"></p><h2 id="reader-title"></h2></div><button type="button" class="secondary" id="close-reader" aria-label="원문 닫기">닫기</button></div>
-    <div class="reader-controls" id="reader-controls"></div>
     <div class="reader-body" id="reader-body" tabindex="0"></div>
   </dialog>
   <template id="card">
-    <article class="card">
+    <article class="card" tabindex="0">
       <div class="card-top"><span class="document-icon" aria-hidden="true">▤</span><span class="tag"></span></div>
       <h3></h3>
       <p class="excerpt"></p>
@@ -88,7 +96,6 @@
         <button type="button" class="read">본문 미리보기</button>
         <a class="read pdf-link" target="_blank" rel="noopener" hidden>PDF 원문 ↗</a>
       </div>
-      <div class="card-audio"></div>
     </article>
   </template>
 </body>

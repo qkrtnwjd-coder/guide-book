@@ -2,83 +2,114 @@
 
 const narration = (() => {
   const synthesis = window.speechSynthesis;
-  let active;
+  const toggle = document.getElementById("auto-read");
+  const state = document.getElementById("auto-read-state");
+  const status = document.getElementById("auto-read-status");
+  let enabled = false;
+  let target;
+  let timer;
+  let playback;
 
-  function finish(message, cancel = false) {
-    if (!active) return;
-    const { button, labels, status } = active;
-    active = undefined;
-    button.textContent = "음성 듣기";
-    button.setAttribute("aria-label", labels.start);
-    status.textContent = message;
-    if (cancel) synthesis.cancel();
+  function stop() {
+    clearTimeout(timer);
+    target?.removeAttribute("data-reading");
+    target = undefined;
+    if (playback) {
+      playback = undefined;
+      synthesis.cancel();
+    }
   }
 
-  function speakNext(playback) {
-    if (active !== playback) return;
-    const text = playback.chunks.shift();
+  function speakNext(session) {
+    if (playback !== session) return;
+    const text = session.chunks.shift();
     if (!text) {
-      finish("음성 재생을 마쳤습니다.");
+      playback = undefined;
+      target?.removeAttribute("data-reading");
       return;
     }
     const utterance = new window.SpeechSynthesisUtterance(text);
-    playback.utterance = utterance;
+    session.utterance = utterance;
     utterance.lang = "ko-KR";
     utterance.rate = 0.95;
-    if (playback.voice) utterance.voice = playback.voice;
-    utterance.onend = () => speakNext(playback);
+    if (session.voice) utterance.voice = session.voice;
+    utterance.onend = () => speakNext(session);
     utterance.onerror = ({ error }) => {
-      if (active !== playback) return;
-      const message = /language-unavailable|voice-unavailable|synthesis-unavailable/.test(error)
+      if (playback !== session) return;
+      stop();
+      status.textContent = /language-unavailable|voice-unavailable|synthesis-unavailable/.test(error)
         ? "기기 또는 브라우저에서 한국어 읽기 음성을 설정해 주세요."
-        : "음성을 재생할 수 없습니다. 잠시 후 다시 시도해 주세요.";
-      finish(message);
+        : "음성을 재생할 수 없습니다. 자동 읽기를 다시 켜 주세요.";
     };
     synthesis.speak(utterance);
   }
 
-  function mount(container, label, text, { localOnly = false } = {}) {
-    const button = document.createElement("button");
-    const status = document.createElement("span");
-    const labels = { start: `${label} 음성 듣기`, stop: `${label} 음성 정지` };
-    button.type = "button";
-    button.className = "listen";
-    button.textContent = "음성 듣기";
-    button.setAttribute("aria-label", labels.start);
-    status.className = "speech-status";
-    status.setAttribute("role", "status");
-    container.replaceChildren(button, status);
-    button.addEventListener("click", () => {
-      if (active?.button === button) {
-        finish("음성을 정지했습니다.", true);
-        return;
-      }
-      if (!synthesis || typeof window.SpeechSynthesisUtterance !== "function") {
-        status.textContent = "이 브라우저에서는 음성 읽기를 사용할 수 없습니다.";
-        return;
-      }
-      const voices = synthesis.getVoices().filter(({ lang }) => /^ko(?:[-_]|$)/i.test(lang));
-      const localVoice = voices.find(({ localService }) => localService);
-      if (localOnly && !localVoice) {
-        status.textContent = "추가한 문서를 들으려면 기기에 한국어 읽기 음성을 설치해 주세요.";
-        return;
-      }
-      const spokenText = text.replace(/\s+/g, " ").trim();
-      const chunks = spokenText.match(/.{1,150}(?=\s|$)|.{1,150}/gu)?.map((part) => part.trim()).filter(Boolean);
-      if (!chunks?.length) return;
-      finish("", true);
-      active = { button, status, labels, chunks, voice: localVoice || voices[0] };
-      button.textContent = "음성 정지";
-      button.setAttribute("aria-label", labels.stop);
-      status.textContent = "재생 중";
-      speakNext(active);
-    });
+  function read(element) {
+    const text = element.dataset.narrate || element.textContent;
+    const chunks = text.replace(/\s+/g, " ").trim().match(/.{1,150}(?=\s|$)|.{1,150}/gu)
+      ?.map((part) => part.trim()).filter(Boolean);
+    if (!chunks?.length) return;
+    const voices = synthesis.getVoices().filter(({ lang }) => /^ko(?:[-_]|$)/i.test(lang));
+    const localVoice = voices.find(({ localService }) => localService);
+    if (element.hasAttribute("data-local-voice") && !localVoice) {
+      status.textContent = "추가한 문서를 들으려면 기기에 한국어 읽기 음성을 설치해 주세요.";
+      return;
+    }
+    element.setAttribute("data-reading", "");
+    playback = { chunks, voice: localVoice || voices[0] };
+    speakNext(playback);
   }
 
-  window.addEventListener("pagehide", () => finish("", true));
+  function follow(element) {
+    if (!enabled || !element || target === element) return;
+    stop();
+    target = element;
+    status.textContent = "";
+    timer = setTimeout(() => {
+      if (element.isConnected) read(element);
+    }, 420);
+  }
+
+  const item = (node) => node instanceof Element ? node.closest("[data-narrate]") : null;
+  document.addEventListener("pointerover", (event) => {
+    if (event.pointerType === "mouse") follow(item(event.target));
+  });
+  document.addEventListener("pointerout", (event) => {
+    if (event.pointerType === "mouse" && target === item(event.target) && target !== item(event.relatedTarget)) stop();
+  });
+  document.addEventListener("focusin", (event) => {
+    if (event.target.matches(":focus-visible")) follow(item(event.target));
+  });
+  document.addEventListener("focusout", (event) => {
+    if (target === item(event.target) && target !== item(event.relatedTarget)) stop();
+  });
+  document.addEventListener("click", (event) => {
+    // Touch users can tap a result row or an expanded question to hear it.
+    if (event.pointerType === "touch") follow(item(event.target));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") stop();
+  });
+  window.addEventListener("pagehide", stop);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop();
+  });
+
+  toggle.addEventListener("click", () => {
+    if (!synthesis || typeof window.SpeechSynthesisUtterance !== "function") {
+      status.textContent = "이 브라우저에서는 자동 읽기를 사용할 수 없습니다.";
+      return;
+    }
+    enabled = !enabled;
+    toggle.setAttribute("aria-pressed", String(enabled));
+    state.textContent = enabled ? "켜짐" : "꺼짐";
+    stop();
+    status.textContent = "";
+  });
+
   function stopWithin(container) {
-    if (active && container.contains(active.button)) finish("", true);
+    if (target && container.contains(target)) stop();
   }
 
-  return { mount, stop: () => finish("", true), stopWithin };
+  return { stop, stopWithin };
 })();
